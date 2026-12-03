@@ -328,6 +328,7 @@ class DefaultSettings {
   static const homeScreenImageSizeDesktop = 120;
   static int get gridImageSize => isDesktop ? gridImageSizeDesktop : gridImageSizeMobile;
   static const useAndroidGainEffect = true;
+  static const useMediaKitOnAndroid = true;
   static const ClientCertificate? clientCertificate = null;
   static const showQuickActionsBanner = true;
   static const closeToTray = false;
@@ -484,6 +485,7 @@ class FinampSettings {
     required this.gridImageSize,
     required this.homeScreenImageSize,
     this.useAndroidGainEffect = DefaultSettings.useAndroidGainEffect,
+    this.useMediaKitOnAndroid = DefaultSettings.useMediaKitOnAndroid,
     required this.deviceId,
     this.clientCertificate = DefaultSettings.clientCertificate,
     this.showQuickActionsBanner = DefaultSettings.showQuickActionsBanner,
@@ -1018,6 +1020,9 @@ class FinampSettings {
   /// The maximum size we want a queue to reach.  We will not hard-enforce this, but individual items will be trimmed
   /// when adding to queue and we will cancel auto-restore for queues over this size.
   int? playerQueueLimit;
+
+  @HiveField(167, defaultValue: DefaultSettings.useMediaKitOnAndroid)
+  bool useMediaKitOnAndroid = DefaultSettings.useMediaKitOnAndroid;
 
   static Future<FinampSettings> create() async {
     final downloadLocation = await DownloadLocation.create(
@@ -3657,10 +3662,42 @@ class SleepTimer {
     final diff = _startTime!.add(totalDuration).difference(DateTime.now());
     // we want to make sure playback ends when specified, so we need to be done fading by then
     final remaining = diff - FinampSettingsHelper.finampSettings.audioFadeOutDuration;
-    return diff.isNegative ? Duration.zero : remaining;
+    return (diff.isNegative || remaining.isNegative) ? Duration.zero : remaining;
   }
 
   int get remainingTracks => _tracksRemaining ?? 0;
+
+  bool get isTrackPhase => _tracksRemaining != null;
+
+  bool get isActive => _timer != null || (_tracksRemaining != null && _tracksRemaining! > 0);
+
+  String countdownString() {
+    final rem = remainingDuration;
+    final totalSeconds = rem.inSeconds;
+    final hours = totalSeconds ~/ 3600;
+    final minutes = (totalSeconds % 3600) ~/ 60;
+    final seconds = totalSeconds % 60;
+    String twoDigits(int n) => n.toString().padLeft(2, '0');
+    if (hours > 0) {
+      return "$hours:${twoDigits(minutes)}:${twoDigits(seconds)}";
+    }
+    return "${twoDigits(minutes)}:${twoDigits(seconds)}";
+  }
+
+  void extendSeconds(int extraSeconds) {
+    if (extraSeconds <= 0) return;
+    if (_timer != null && _startTime != null) {
+      secondsLength += extraSeconds;
+      remainingNotifier.value = remainingDuration.inSeconds + tracksLength;
+      sleepTimerLogger.info("Extended sleep timer by ${extraSeconds}s (new total: ${secondsLength}s)");
+    } else if (_tracksRemaining != null && _callback != null) {
+      final callback = _callback!;
+      _tracksRemaining = null;
+      _startTime = null;
+      secondsLength = extraSeconds;
+      unawaited(start(callback));
+    }
+  }
 
   String asString(BuildContext context) {
     if (_tracksRemaining == null) {

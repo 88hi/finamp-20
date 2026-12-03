@@ -4042,5 +4042,33 @@
     "mediaBackupCacheCleared": "Local backup index cleared. Next backup will re-check files with the server.",
     "mediaBackupQuickAction": "Backup",
     "mediaBackupLimitedPermissionWarning": "Only selected photos are currently allowed, so newly taken photos and videos cannot be seen. Change permission to 'Allow all' in System Settings.",
-    "mediaBackupOpenSettings": "Open System Settings"
+    "mediaBackupOpenSettings": "Open System Settings",
+    "useMediaKitOnAndroidTitle": "Enhanced Audio Engine (APE, DSD, WMA...)",
+    "useMediaKitOnAndroidSubtitle": "Use the FFmpeg/libmpv audio engine on Android to play APE, DSD, WavPack, WMA, AIFF, and more formats. Restart playback or the app after changing.",
+    "sleepTimerActiveCountdown": "Stops in {countdown}",
+    "@sleepTimerActiveCountdown": {
+        "placeholders": {
+            "countdown": {
+                "type": "String"
+            }
+        }
+    },
+    "sleepTimerTrackCountdown": "{count, plural, =1{Stops after 1 track} other{Stops after {count} tracks}}",
+    "@sleepTimerTrackCountdown": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "sleepTimerAddMinutes": "+{minutes} min",
+    "@sleepTimerAddMinutes": {
+        "placeholders": {
+            "minutes": {
+                "type": "int"
+            }
+        }
+    },
+    "sleepTimerEdit": "Change",
+    "sleepTimerCancel": "Cancel Timer"
 }

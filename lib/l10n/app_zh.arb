@@ -3771,5 +3771,12 @@
     "mediaBackupCacheCleared": "已清空本地缓存记录，下次备份将重新与服务端比对去重。",
     "mediaBackupQuickAction": "备份",
     "mediaBackupLimitedPermissionWarning": "当前仅授予了「部分照片/视频」权限，系统会屏蔽新拍摄的照片和视频。请前往系统设置将照片与视频权限改为「始终全部允许」。",
-    "mediaBackupOpenSettings": "前往系统设置"
+    "mediaBackupOpenSettings": "前往系统设置",
+    "useMediaKitOnAndroidTitle": "增强音频解码引擎（支持 APE、DSD、WMA 等）",
+    "useMediaKitOnAndroidSubtitle": "在 Android 上使用 FFmpeg/libmpv 播放引擎，支持 APE、DSD、WavPack、WMA、AIFF 等更多无损格式。切换后重启播放或应用生效。",
+    "sleepTimerActiveCountdown": "将在 {countdown} 后停止播放",
+    "sleepTimerTrackCountdown": "还剩 {count} 首后停止播放",
+    "sleepTimerAddMinutes": "+{minutes} 分钟",
+    "sleepTimerEdit": "调整",
+    "sleepTimerCancel": "取消定时"
 }

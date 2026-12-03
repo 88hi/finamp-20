@@ -11,6 +11,7 @@ import 'package:finamp/components/PlayerScreen/player_screen_appbar_title.dart';
 import 'package:finamp/components/PlayerScreen/player_split_screen_scaffold.dart';
 import 'package:finamp/components/PlayerScreen/queue_button.dart';
 import 'package:finamp/components/PlayerScreen/queue_list.dart';
+import 'package:finamp/components/PlayerScreen/sleep_timer_button.dart';
 import 'package:finamp/components/PlayerScreen/track_name_content.dart';
 import 'package:finamp/components/finamp_app_bar_back_button.dart';
 import 'package:finamp/components/global_snackbar.dart';
@@ -303,9 +304,7 @@ class _PlayerScreenContent extends ConsumerWidget {
                 title: PlayerScreenAppBarTitle(maxLines: maxToolbarLines),
                 leadingWidth: (isDesktop ? 40.0 : 48.0) * appbarActions.length,
                 leading: Row(children: appbarActions),
-                actions: const [
-                  CastButton(iconSize: 24.0),
-                ],
+                actions: const [SleepTimerButton(iconSize: 22.0), CastButton(iconSize: 24.0)],
                 titleSpacing: 0.0,
               ),
               // Required for sleep timer input

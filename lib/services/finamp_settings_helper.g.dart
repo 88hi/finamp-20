@@ -1371,6 +1371,14 @@ extension FinampSetters on FinampSettingsHelper {
     ).put("FinampSettings", finampSettingsTemp);
   }
 
+  static void setUseMediaKitOnAndroid(bool newUseMediaKitOnAndroid) {
+    FinampSettings finampSettingsTemp = FinampSettingsHelper.finampSettings;
+    finampSettingsTemp.useMediaKitOnAndroid = newUseMediaKitOnAndroid;
+    Hive.box<FinampSettings>(
+      "FinampSettings",
+    ).put("FinampSettings", finampSettingsTemp);
+  }
+
   static void setBufferDuration(Duration newBufferDuration) {
     FinampSettings finampSettingsTemp = FinampSettingsHelper.finampSettings;
     finampSettingsTemp.bufferDuration = newBufferDuration;
@@ -1833,6 +1841,8 @@ extension FinampSettingsProviderSelectors on StreamProvider<FinampSettings> {
   );
   ProviderListenable<int?> get playerQueueLimit => finampSettingsProvider
       .select((value) => value.requireValue.playerQueueLimit);
+  ProviderListenable<bool> get useMediaKitOnAndroid => finampSettingsProvider
+      .select((value) => value.requireValue.useMediaKitOnAndroid);
   ProviderListenable<DownloadProfile> get downloadTranscodingProfile =>
       finampSettingsProvider.select(
         (value) => value.requireValue.downloadTranscodingProfile,

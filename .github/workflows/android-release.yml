@@ -6,7 +6,7 @@ on:
       tag:
         description: 'Release tag name'
         required: true
-        default: 'v1.1.0-backup.1'
+        default: 'v1.1.0-audio.1'
 
 permissions:
   contents: write
@@ -92,13 +92,13 @@ jobs:
           gh release delete "$TAG" --yes 2>/dev/null || true
           gh release create "$TAG" "$APK_NAME" "$PLUGIN_ZIP" \
             --target "${{ github.ref_name }}" \
-            --title "Finamp ${TAG} (Android 投屏 + 照片视频备份版)" \
+            --title "Finamp ${TAG} (Android 多格式无损 + 睡眠倒计时版)" \
             --notes "## 更新内容
-          - 新增 **手机照片与视频手动备份** 功能（侧边栏 → 照片与视频备份）
-          - 支持选择手机相册文件夹直接上传备份，不额外套多余目录层级
-          - 支持大视频 4MB 分片上传、断点续传、SHA-256 完整性校验、服务端秒传去重、保留原拍摄时间
-          - 支持仅 Wi-Fi / 仅充电限制、照片/视频类型筛选与失败项一键重试
-          - 使用永久固定签名密钥打包，支持直接覆盖安装上一版（v1.1.0-cast.2）
+          - 新增 **Android 增强音频解码引擎（FFmpeg/libmpv）**，支持播放 APE、DSD（DSF/DFF）、WavPack（WV）、MPC、TTA、TAK、WMA、AIFF、MKA、ALAC 等更多无损格式（可在 **设置 → 音频服务** 中开关）
+          - 新增 **睡眠前倒计时关音乐** 快捷入口与实时倒计时显示（播放页顶栏、歌词页顶栏、侧边栏），支持一键 `+5 / +10 / +15 分钟` 延时、调整与取消
+          - 优化 **离线与在线状态切换与服务检测**（移除 7 秒启动阻塞等待、并行探测内外网地址、缩短超时时间、减少无效 UI 重刷）
+          - 优化 **歌词乱码修复**（支持 UTF-8 误解码、双层 UTF-8、GBK/GB2312、Big5、UTF-16 LE/BE、BOM 与 HTML 实体清洗，并保护已对齐的逐字歌词时间轴）
+          - 包含上一版全部功能（投屏、手机照片与视频备份）与永久固定签名密钥，支持直接覆盖安装
 
           ## 1. Android 安装包
           - 文件名：\`$APK_NAME\`

@@ -449,6 +449,7 @@ class FinampSettingsAdapter extends TypeAdapter<FinampSettings> {
             ? 90
             : (fields[150] as num).toInt(),
         useAndroidGainEffect: fields[149] == null ? true : fields[149] as bool,
+        useMediaKitOnAndroid: fields[167] == null ? true : fields[167] as bool,
         deviceId: fields[152] == null ? 'unset' : fields[152] as String,
         clientCertificate: fields[151] == null
             ? DefaultSettings.clientCertificate
@@ -494,7 +495,7 @@ class FinampSettingsAdapter extends TypeAdapter<FinampSettings> {
   @override
   void write(BinaryWriter writer, FinampSettings obj) {
     writer
-      ..writeByte(155)
+      ..writeByte(156)
       ..writeByte(0)
       ..write(obj.isOffline)
       ..writeByte(1)
@@ -804,7 +805,9 @@ class FinampSettingsAdapter extends TypeAdapter<FinampSettings> {
       ..writeByte(165)
       ..write(obj.followRedirects)
       ..writeByte(166)
-      ..write(obj.playerQueueLimit);
+      ..write(obj.playerQueueLimit)
+      ..writeByte(167)
+      ..write(obj.useMediaKitOnAndroid);
   }
 
   @override

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:finamp/components/PlayerScreen/queue_list.dart';
-import 'package:finamp/components/PlayerScreen/sleep_timer_cancel_dialog.dart';
+import 'package:finamp/components/PlayerScreen/sleep_timer_button.dart';
 import 'package:finamp/components/themed_bottom_sheet.dart';
 import 'package:finamp/l10n/app_localizations.dart';
 import 'package:finamp/menus/components/menuEntries/adaptive_download_lock_delete_menu_entry.dart';
@@ -364,16 +364,13 @@ class _TrackMenuState extends ConsumerState<TrackMenu> with TickerProviderStateM
                         icon: TablerIcons.bell_z_filled,
                         onPressed: () async {
                           if (hasTimeLeft) {
-                            await showDialog<SleepTimerCancelDialog>(
-                              context: context,
-                              builder: (context) => const SleepTimerCancelDialog(),
-                            );
+                            await showSleepTimerBottomSheet(context);
                           } else {
                             toggleSleepTimerMenu();
                           }
                         },
                         label: hasTimeLeft
-                            ? timerValue.asString(context)
+                            ? (timerValue.isTrackPhase ? timerValue.asString(context) : timerValue.countdownString())
                             : AppLocalizations.of(context)!.sleepTimerTooltip,
                         iconColor: hasTimeLeft
                             ? iconColor

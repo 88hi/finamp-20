@@ -42,10 +42,14 @@ final AutoDisposeFutureProviderFamily<ServerInfo?, Uri> serverInfoProvider = Fut
     .family<ServerInfo?, Uri>((ref, serverAddress) async {
       final jellyfinApiHelper = GetIt.instance<JellyfinApiHelper>();
 
-      final currentUserInfo = ref.watch(FinampUserHelper.finampCurrentUserProvider);
+      final currentUserInfo = ref.watch(
+        FinampUserHelper.finampCurrentUserProvider.select(
+          (u) => (id: u?.id, publicAddress: u?.publicAddress, localAddress: u?.localAddress),
+        ),
+      );
       final bool isCurrentServer = [
-        currentUserInfo?.publicAddress,
-        currentUserInfo?.localAddress,
+        currentUserInfo.publicAddress,
+        currentUserInfo.localAddress,
       ].contains(serverAddress.toString());
       ServerInfo serverInfo;
       serverInfoProviderLogger.finer("Fetching server info for '$serverAddress'");
@@ -67,7 +71,7 @@ final AutoDisposeFutureProviderFamily<ServerInfo?, Uri> serverInfoProvider = Fut
         }
       } catch (e) {
         serverInfoProviderLogger.severe("Failed to fetch public server info for '$serverAddress':", e);
-        return null;
+        return ref.state.value;
       }
       serverInfoProviderLogger.finest("Fetched public server info for '$serverAddress': publicInfo");
 
@@ -90,7 +94,7 @@ final AutoDisposeFutureProviderFamily<ServerInfo?, Uri> serverInfoProvider = Fut
 
 /// Provider for info about the currently connected server
 final currentServerInfoProvider = Provider<AsyncValue<ServerInfo?>>((ref) {
-  final currentServer = ref.watch(FinampUserHelper.finampCurrentUserProvider)?.baseURL;
+  final currentServer = ref.watch(FinampUserHelper.finampCurrentUserProvider.select((u) => u?.baseURL));
   if (currentServer != null) {
     return ref.watch(serverInfoProvider(Uri.parse(currentServer)));
   }

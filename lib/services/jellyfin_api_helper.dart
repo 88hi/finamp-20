@@ -29,6 +29,8 @@ import 'downloads_service_backend.dart';
 import 'finamp_settings_helper.dart';
 import 'finamp_user_helper.dart';
 import 'jellyfin_api.dart' as jellyfin_api;
+import 'lyrics_encoding_helper.dart';
+import 'network_manager.dart';
 
 class JellyfinApiHelper {
   JellyfinApiHelper()
@@ -221,7 +223,8 @@ class JellyfinApiHelper {
       if (output is T) {
         return output;
       }
-      throw output as Object;
+      notifyNetworkRequestFailure(output as Object);
+      throw output;
     } finally {
       port.close();
     }
@@ -1135,7 +1138,7 @@ class JellyfinApiHelper {
     assert(_verifyCallable());
     final response = await jellyfinApi.getLyrics(itemId: itemId);
 
-    return LyricDto.fromJson(response as Map<String, dynamic>);
+    return LyricsEncodingHelper.sanitizeLyricDto(LyricDto.fromJson(response as Map<String, dynamic>));
   }
 
   /// Removes the current user from the DB and revokes the token on Jellyfin
@@ -1181,25 +1184,31 @@ class JellyfinApiHelper {
     }
   }
 
-  Future<bool> _pingSpecificServer(String url) async {
+  Future<bool> _pingSpecificServer(String url, {Duration timeout = const Duration(milliseconds: 2200)}) async {
+    final trimmedUrl = url.trim();
+    final parsedUri = Uri.tryParse(trimmedUrl);
+    if (trimmedUrl.isEmpty || parsedUri == null || !parsedUri.hasScheme || parsedUri.host.isEmpty) {
+      return false;
+    }
+
     final client = ChopperClient(
-      baseUrl: Uri.tryParse(url),
-      client: http.IOClient(HttpClient()..connectionTimeout = const Duration(seconds: 3)),
-      interceptors: [jellyfin_api.JellyfinSpecificInterceptor(url), HttpAggregateLoggingInterceptor()],
+      baseUrl: parsedUri,
+      client: http.IOClient(HttpClient()..connectionTimeout = timeout),
+      interceptors: [jellyfin_api.JellyfinSpecificInterceptor(trimmedUrl), HttpAggregateLoggingInterceptor()],
       converter: JsonConverter(),
     );
 
     final Request $request = Request('GET', Uri.parse("/System/Endpoint"), client.baseUrl);
 
     try {
-      Response<dynamic> response = await client.send<dynamic, dynamic>($request);
+      Response<dynamic> response = await client.send<dynamic, dynamic>($request).timeout(timeout);
       if (response.statusCode != 200) return false;
       final body = response.bodyOrThrow as Map<String, dynamic>;
       // If IsInNetwork doesn't exist -> return false
       // because then its not a jellyfin server
       return body.containsKey("IsInNetwork");
     } catch (e) {
-      _jellyfinApiHelperLogger.severe('Server reachability check failed', e);
+      _jellyfinApiHelperLogger.fine('Server reachability check failed for $trimmedUrl: $e');
       return false;
     } finally {
       // This short-lived client is not part of JellyfinApiHelper's managed
@@ -1213,13 +1222,14 @@ class JellyfinApiHelper {
   Future<bool> pingLocalServer() async {
     FinampUser? user = GetIt.instance<FinampUserHelper>().currentUser;
     if (user == null) return false;
-    return await _pingSpecificServer(user.localAddress);
+    // Local LAN endpoints respond within tens of milliseconds when reachable.
+    return await _pingSpecificServer(user.localAddress, timeout: const Duration(milliseconds: 1500));
   }
 
   Future<bool> pingPublicServer() async {
     FinampUser? user = GetIt.instance<FinampUserHelper>().currentUser;
     if (user == null) return false;
-    return await _pingSpecificServer(user.publicAddress);
+    return await _pingSpecificServer(user.publicAddress, timeout: const Duration(milliseconds: 2500));
   }
 
   Future<bool> pingActiveServer() async {
@@ -1227,10 +1237,10 @@ class JellyfinApiHelper {
       Response<dynamic>? response = await jellyfinApi
           .pingServer()
           .then((e) => e as Response<dynamic>?)
-          .timeout(Duration(seconds: 3));
+          .timeout(const Duration(milliseconds: 2200));
       return response?.statusCode == 200;
     } catch (e) {
-      _jellyfinApiHelperLogger.severe(e);
+      _jellyfinApiHelperLogger.fine('Active server ping failed: $e');
       return false;
     }
   }

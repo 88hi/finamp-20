@@ -473,7 +473,11 @@ class _SleepTimerMenuState extends State<SleepTimerMenu> {
                   if (snapshot.hasData) {
                     final progressState = snapshot.data!.$1!;
                     final queueInfo = snapshot.data!.$2!;
-                    final currentTrackRemainingDuration = (progressState.mediaItem!.duration! - progressState.position);
+                    final currentTrackDuration = progressState.mediaItem?.duration ?? Duration.zero;
+                    final rawTrackRemaining = currentTrackDuration - progressState.position;
+                    final currentTrackRemainingDuration = rawTrackRemaining.isNegative
+                        ? Duration.zero
+                        : rawTrackRemaining;
                     final queueRemainingDuration = queueInfo.remainingDuration;
                     Duration remaining;
                     switch (selectedMode) {
@@ -485,7 +489,8 @@ class _SleepTimerMenuState extends State<SleepTimerMenu> {
                         Duration? durationUntilFinalTrack;
                         Duration? durationUntilEndOfFinalTrack;
                         if (finalTrackIndex != null) {
-                          durationOfFinalTrack = queueInfo.fullQueue[finalTrackIndex - 1].item.duration!;
+                          durationOfFinalTrack =
+                              queueInfo.fullQueue[finalTrackIndex - 1].item.duration ?? Duration.zero;
                           durationUntilFinalTrack = newSleepTimer.totalDuration < currentTrackRemainingDuration
                               ? Duration.zero
                               : currentTrackRemainingDuration +

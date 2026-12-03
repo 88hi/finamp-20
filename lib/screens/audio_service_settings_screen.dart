@@ -40,6 +40,7 @@ class _AudioServiceSettingsScreenState extends State<AudioServiceSettingsScreen>
           if (Platform.isAndroid) const StopForegroundSelector(),
           if (Platform.isAndroid) const EnableDuckingOnInterruptionsToggle(),
           if (Platform.isAndroid) const ForceAudioOffloadingOnAndroidToggle(),
+          if (Platform.isAndroid) const UseMediaKitOnAndroidToggle(),
           const TrackShuffleItemCountEditor(),
           const AudioFadeInDurationListTile(),
           const AudioFadeOutDurationListTile(),
@@ -313,6 +314,22 @@ class ForceAudioOffloadingOnAndroidToggle extends ConsumerWidget {
       value: ref.watch(finampSettingsProvider.forceAudioOffloadingOnAndroid),
       onChanged: (newValue) async {
         FinampSetters.setForceAudioOffloadingOnAndroid(newValue);
+      },
+    );
+  }
+}
+
+class UseMediaKitOnAndroidToggle extends ConsumerWidget {
+  const UseMediaKitOnAndroidToggle({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return SwitchListTile.adaptive(
+      title: Text(AppLocalizations.of(context)!.useMediaKitOnAndroidTitle),
+      subtitle: Text(AppLocalizations.of(context)!.useMediaKitOnAndroidSubtitle),
+      value: ref.watch(finampSettingsProvider.useMediaKitOnAndroid),
+      onChanged: (newValue) async {
+        FinampSetters.setUseMediaKitOnAndroid(newValue);
       },
     );
   }

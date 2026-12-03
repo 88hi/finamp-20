@@ -26,6 +26,7 @@ import 'package:simple_gesture_detector/simple_gesture_detector.dart';
 import '../components/PlayerScreen/control_area.dart';
 import '../components/PlayerScreen/player_screen_album_image.dart';
 import '../components/PlayerScreen/queue_list.dart';
+import '../components/PlayerScreen/sleep_timer_button.dart';
 import '../components/PlayerScreen/track_name_content.dart';
 import '../components/finamp_app_bar_back_button.dart';
 import '../services/finamp_settings_helper.dart';
@@ -85,6 +86,7 @@ class _LyricsScreenContentState extends ConsumerState<_LyricsScreenContent> {
           title: PlayerScreenAppBarTitle(maxLines: maxLines),
           leading: FinampAppBarBackButton(dismissDirection: AxisDirection.left),
           actions: [
+            const SleepTimerButton(iconSize: 22.0),
             if (Platform.isIOS || Platform.isMacOS)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8.0),
@@ -596,9 +598,11 @@ class _LyricLineTextState extends ConsumerState<_LyricLineText> {
     for (int i = 0; i < cueList.length; i++) {
       final cue = cueList[i];
       final nextCue = i + 1 < cueList.length ? cueList[i + 1] : null;
-      final endPosition = cue.endPosition ?? nextCue?.position ?? text.length;
+      final startPosition = cue.position.clamp(0, text.length);
+      final rawEndPosition = cue.endPosition ?? nextCue?.position ?? text.length;
+      final endPosition = rawEndPosition.clamp(startPosition, text.length);
       final endTime = cue.endMicros ?? nextCue?.startMicros;
-      if (endPosition - cue.position <= 0) continue;
+      if (endPosition - startPosition <= 0) continue;
 
       // Check if this word is currently being sung
       final hasReachedThisCue = currentMicros >= cue.startMicros;
@@ -611,18 +615,18 @@ class _LyricLineTextState extends ConsumerState<_LyricLineText> {
 
       if (hasReachedThisCue && !hasPassedCue) {
         // This word/segment is currently active - highlight it
-        for (int i = cue.position; i < endPosition; i++) {
-          letterStyles[i] = widget.cueHighlightStyle;
+        for (int j = startPosition; j < endPosition; j++) {
+          letterStyles[j] = widget.cueHighlightStyle;
         }
       } else if (isInFadeInPeriod) {
         // This word is about to become active - fade it in letter by letter with color change
         final fadeProgress = (currentMicros - fadeInStartTime) / fadeInDurationMicros;
-        final totalLetters = endPosition - cue.position;
+        final totalLetters = endPosition - startPosition;
         final highlightedLetters = (totalLetters * fadeProgress).round();
-        final int fadeEndPosition = (cue.position + highlightedLetters).clamp(cue.position, endPosition);
+        final int fadeEndPosition = (startPosition + highlightedLetters).clamp(startPosition, endPosition);
 
-        for (int i = cue.position; i < fadeEndPosition; i++) {
-          letterStyles[i] = widget.cueFadeStyle;
+        for (int j = startPosition; j < fadeEndPosition; j++) {
+          letterStyles[j] = widget.cueFadeStyle;
         }
       }
     }

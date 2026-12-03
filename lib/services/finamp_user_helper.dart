@@ -155,8 +155,9 @@ class UserInfoProviders {
       .family<UserInfo?, String>((ref, userId) async {
         final jellyfinApiHelper = GetIt.instance<JellyfinApiHelper>();
 
-        final currentUserInfo = ref.watch(FinampUserHelper.finampCurrentUserProvider);
-        final bool isCurrentUser = currentUserInfo?.id == userId;
+        final currentUserId = ref.watch(FinampUserHelper.finampCurrentUserProvider.select((u) => u?.id));
+        final currentUserInfo = GetIt.instance<FinampUserHelper>().currentUser;
+        final bool isCurrentUser = currentUserId == userId;
         UserInfo userInfo = UserInfo(jellyfinUser: null, finampUser: currentUserInfo);
         finampUserHelperLogger.fine("Fetching user info for '$userId'");
 
@@ -174,7 +175,7 @@ class UserInfoProviders {
           jellyfinUser = user;
         } catch (e) {
           finampUserHelperLogger.severe("Failed to fetch user '$userId':", e);
-          return null;
+          return ref.state.value;
         }
 
         userInfo = UserInfo(jellyfinUser: jellyfinUser, finampUser: isCurrentUser ? currentUserInfo : null);
@@ -186,7 +187,7 @@ class UserInfoProviders {
 
   /// Provider for additional user info fetched from the server
   static final currentUserInfoProvider = Provider<AsyncValue<UserInfo?>>((ref) {
-    final currentUserId = ref.watch(FinampUserHelper.finampCurrentUserProvider)?.id;
+    final currentUserId = ref.watch(FinampUserHelper.finampCurrentUserProvider.select((u) => u?.id));
     if (currentUserId != null) {
       return ref.watch(userInfoProvider(currentUserId));
     }

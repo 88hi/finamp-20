@@ -4,13 +4,15 @@ import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:finamp/components/global_snackbar.dart';
 import 'package:finamp/l10n/app_localizations.dart';
-import 'package:finamp/services/downloads_service.dart';
 import 'package:finamp/services/data_source_service.dart';
+import 'package:finamp/services/downloads_service.dart';
 import 'package:finamp/services/finamp_user_helper.dart';
 import 'package:finamp/services/jellyfin_api_helper.dart';
 import 'package:finamp/services/playon_service.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get_it/get_it.dart';
+import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -25,19 +27,48 @@ enum FinampConnectivityState { localNetwork, cellular, none }
 
 enum ServerPingType { local, remote, active }
 
-late List<ConnectivityResult> _latestConnectivity;
+List<ConnectivityResult> _latestConnectivity = [];
+bool _hasPublishedInitialConnectivity = false;
 Timer? _playOnReconnectRetry;
+DateTime? _lastNetworkRefreshAt;
+_NetworkLifecycleObserver? _lifecycleObserver;
+
+class _NetworkLifecycleObserver with WidgetsBindingObserver {
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(refreshNetworkStatus(recheckTransport: true));
+    }
+  }
+}
+
+bool _isSameConnectivity(List<ConnectivityResult> a, List<ConnectivityResult> b) {
+  if (a.length != b.length) return false;
+  for (final item in a) {
+    if (!b.contains(item)) return false;
+  }
+  return true;
+}
+
+bool _hasUsableTransport(List<ConnectivityResult> results) {
+  return results.isNotEmpty && results.any((r) => r != ConnectivityResult.none);
+}
 
 Future<void> startNetworkAutomation() async {
   final container = GetIt.instance<ProviderContainer>();
   try {
-    _latestConnectivity = await Connectivity().checkConnectivity().timeout(Duration(seconds: 3));
+    _latestConnectivity = await Connectivity().checkConnectivity().timeout(const Duration(seconds: 2));
   } catch (e) {
     _networkAutomationLogger.severe("Error conducting initial connectivity check: $e", e);
     _latestConnectivity = [];
   }
 
   Connectivity().onConnectivityChanged.listen(_onConnectivityChange);
+
+  if (_lifecycleObserver == null) {
+    _lifecycleObserver = _NetworkLifecycleObserver();
+    WidgetsBinding.instance.addObserver(_lifecycleObserver!);
+  }
 
   container.listen(setLocalUrlProvider, (_, isLocal) {
     if (isLocal == null) return;
@@ -82,6 +113,63 @@ Future<void> startNetworkAutomation() async {
   }, fireImmediately: true);
 }
 
+/// Immediately re-evaluates transport and/or server reachability without
+/// introducing artificial multi-second waits (e.g. on app resume or after a
+/// network failure).
+Future<void> refreshNetworkStatus({
+  bool recheckTransport = true,
+  Duration minInterval = const Duration(seconds: 3),
+}) async {
+  final now = DateTime.now();
+  if (_lastNetworkRefreshAt != null && now.difference(_lastNetworkRefreshAt!) < minInterval) {
+    return;
+  }
+  _lastNetworkRefreshAt = now;
+
+  if (!GetIt.instance.isRegistered<ProviderContainer>()) return;
+  final container = GetIt.instance<ProviderContainer>();
+
+  bool transportChanged = false;
+  if (recheckTransport) {
+    try {
+      final latest = await Connectivity().checkConnectivity().timeout(const Duration(seconds: 2));
+      if (!_isSameConnectivity(_latestConnectivity, latest)) {
+        _latestConnectivity = latest;
+        transportChanged = true;
+      }
+    } catch (e) {
+      _networkAutomationLogger.fine("Connectivity recheck failed: $e");
+    }
+  }
+
+  if (transportChanged) {
+    unawaited(GetIt.instance<JellyfinApiHelper>().resetNetworkConnections());
+    container.invalidate(networkConnectivityProvider);
+  }
+  for (final target in ServerPingType.values) {
+    container.invalidate(serverReachabilityProvider(target));
+  }
+}
+
+/// Triggers an immediate server reachability check when an online request fails
+/// due to a network-level transport error while Auto-Offline is monitoring
+/// reachability.
+void notifyNetworkRequestFailure(Object error) {
+  final settings = FinampSettingsHelper.finampSettings;
+  if (settings.autoOffline != AutoOfflineOption.unreachable ||
+      !settings.autoOfflineListenerActive ||
+      settings.isOffline) {
+    return;
+  }
+  if (error is SocketException ||
+      error is TimeoutException ||
+      error is HandshakeException ||
+      error is http.ClientException) {
+    _networkAutomationLogger.info("Network request failure detected ($error), rechecking server reachability");
+    unawaited(refreshNetworkStatus(recheckTransport: true, minInterval: const Duration(seconds: 4)));
+  }
+}
+
 int _getDownloads() {
   final downloadsService = GetIt.instance<DownloadsService>();
   downloadsService.updateDownloadCounts();
@@ -92,7 +180,7 @@ int _getDownloads() {
 
 Future<void> _reconnectPlayOnService() async {
   final playOnService = GetIt.instance<PlayOnService>();
-  if (_latestConnectivity.contains(ConnectivityResult.none)) {
+  if (!_hasUsableTransport(_latestConnectivity)) {
     playOnService.closeListener();
     return;
   }
@@ -109,24 +197,30 @@ void _schedulePlayOnReconnect() {
 
 @riverpod
 Future<FinampConnectivityState> networkConnectivity(Ref ref) async {
-  // Avoid toggling offline mode for the brief transport gap that some
-  // platforms report while handing Wi-Fi over to mobile data. Every network
-  // callback invalidates this provider: Riverpod discards an older delayed
-  // build, so only the latest rebuild may publish a connectivity state.
-  await Future<void>.delayed(const Duration(seconds: 7));
   final results = _latestConnectivity;
-  if (results.contains(ConnectivityResult.ethernet) || results.contains(ConnectivityResult.wifi)) {
+  final hasUsable = _hasUsableTransport(results);
+
+  if (!_hasPublishedInitialConnectivity) {
+    // Evaluate startup connectivity immediately so online/offline state settles without delay.
+    _hasPublishedInitialConnectivity = true;
+  } else if (!hasUsable) {
+    // Wait briefly when all transports report none to absorb brief Wi-Fi -> cellular hand-off gaps.
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+  } else {
+    // Brief debounce to coalesce bursty OS callbacks when an active transport is already up.
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+  }
+
+  final currentResults = _latestConnectivity;
+  if (currentResults.contains(ConnectivityResult.ethernet) || currentResults.contains(ConnectivityResult.wifi)) {
     return FinampConnectivityState.localNetwork;
   }
-  if (results.contains(ConnectivityResult.none)) return FinampConnectivityState.none;
+  if (!_hasUsableTransport(currentResults)) return FinampConnectivityState.none;
   return FinampConnectivityState.cellular;
 }
 
 @riverpod
 Future<bool?> serverReachability(Ref ref, ServerPingType target) async {
-  // Let the connectivity provider settle before probing either address. This
-  // replaces the separate local-address retry and gives every ping variant the
-  // same hand-off semantics.
   final connectivity = ref.watch(networkConnectivityProvider);
   if (connectivity.isLoading || connectivity.value == null) return null;
 
@@ -136,19 +230,49 @@ Future<bool?> serverReachability(Ref ref, ServerPingType target) async {
   final api = GetIt.instance<JellyfinApiHelper>();
   switch (target) {
     case ServerPingType.local:
-      // Never probe a private address after Android has reported that the
-      // local transport is gone: select the public endpoint immediately.
-      return state == FinampConnectivityState.localNetwork ? api.pingLocalServer() : false;
+      if (state != FinampConnectivityState.localNetwork) return false;
+      final user = ref.watch(
+        FinampUserHelper.finampCurrentUserProvider.select(
+          (u) => (localAddress: u?.localAddress, publicAddress: u?.publicAddress),
+        ),
+      );
+      final local = user.localAddress?.trim() ?? '';
+      if (local.isEmpty || local == user.publicAddress?.trim()) {
+        return false;
+      }
+      return api.pingLocalServer();
     case ServerPingType.remote:
       return api.pingPublicServer();
     case ServerPingType.active:
-      // Do not ping the URL that was active before a hand-off: it can still
-      // point at the just-lost local route, which would turn auto-offline on
-      // before the public fallback is selected. Wait for route selection and
-      // reuse the reachability result for that selected endpoint instead.
+      final user = ref.watch(
+        FinampUserHelper.finampCurrentUserProvider.select(
+          (u) => (
+            preferLocal: u?.preferLocalNetwork ?? false,
+            localAddress: u?.localAddress,
+            publicAddress: u?.publicAddress,
+          ),
+        ),
+      );
+      final local = user.localAddress?.trim() ?? '';
+      final hasDistinctLocal =
+          user.preferLocal &&
+          state == FinampConnectivityState.localNetwork &&
+          local.isNotEmpty &&
+          local != user.publicAddress?.trim();
+      if (hasDistinctLocal) {
+        // Probe both local and public endpoints in parallel so falling back to public
+        // does not wait sequentially for the local timeout.
+        final localReachability = ref.watch(serverReachabilityProvider(ServerPingType.local));
+        final remoteReachability = ref.watch(serverReachabilityProvider(ServerPingType.remote));
+        if (localReachability.valueOrNull == true) return true;
+        if (localReachability.isLoading) return null;
+        return remoteReachability.valueOrNull;
+      }
       final useLocalUrl = ref.watch(setLocalUrlProvider);
       if (useLocalUrl == null) return null;
-      return ref.watch(serverReachabilityProvider(useLocalUrl ? ServerPingType.local : ServerPingType.remote)).value;
+      return ref
+          .watch(serverReachabilityProvider(useLocalUrl ? ServerPingType.local : ServerPingType.remote))
+          .valueOrNull;
   }
 }
 
@@ -173,7 +297,11 @@ bool? setOfflineMode(Ref ref) {
 
 @riverpod
 bool? setLocalUrl(Ref ref) {
-  final user = ref.watch(FinampUserHelper.finampCurrentUserProvider);
+  final user = ref.watch(
+    FinampUserHelper.finampCurrentUserProvider.select(
+      (u) => u == null ? null : (preferLocalNetwork: u.preferLocalNetwork, localAddress: u.localAddress),
+    ),
+  );
   if (user == null) return null;
   if (!user.preferLocalNetwork) return false;
   return ref.watch(serverReachabilityProvider(ServerPingType.local)).value;
@@ -194,10 +322,8 @@ Future<void> _onConnectivityChange(List<ConnectivityResult> connections) async {
   for (final target in ServerPingType.values) {
     container.invalidate(serverReachabilityProvider(target));
   }
-  // setLocalUrlProvider watches the local reachability provider and therefore
-  // invalidates itself when that dependency rebuilds.
 
-  if (connections.contains(ConnectivityResult.none)) {
+  if (!_hasUsableTransport(connections)) {
     _playOnReconnectRetry?.cancel();
     GetIt.instance<PlayOnService>().closeListener();
   }

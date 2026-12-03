@@ -9,6 +9,7 @@ import '../models/jellyfin_models.dart';
 import 'downloads_service.dart';
 import 'finamp_settings_helper.dart';
 import 'jellyfin_api_helper.dart';
+import 'lyrics_encoding_helper.dart';
 
 final metadataProviderLogger = Logger("MetadataProvider");
 
@@ -231,8 +232,8 @@ final AutoDisposeFutureProviderFamily<MetadataProvider?, BaseItemDto> metadataPr
         if (ref.watch(finampSettingsProvider.isOffline)) {
           DownloadedLyrics? downloadedLyrics;
           downloadedLyrics = await downloadsService.getLyricsDownload(baseItem: item);
-          if (downloadedLyrics != null) {
-            metadata.lyrics = downloadedLyrics.lyricDto;
+          if (downloadedLyrics?.lyricDto != null) {
+            metadata.lyrics = LyricsEncodingHelper.sanitizeLyricDto(downloadedLyrics!.lyricDto!);
             metadataProviderLogger.fine("Got offline lyrics for '${item.name}'");
           } else {
             metadataProviderLogger.fine("No offline lyrics for '${item.name}'");

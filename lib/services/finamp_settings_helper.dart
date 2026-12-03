@@ -200,6 +200,7 @@ class FinampSettingsHelper {
     FinampSetters.setAutoplayRestoredQueue(DefaultSettings.autoplayRestoredQueue);
     FinampSetters.setDuckOnAudioInterruption(DefaultSettings.duckOnAudioInterruption);
     FinampSetters.setForceAudioOffloadingOnAndroid(DefaultSettings.forceAudioOffloadingOnAndroid);
+    FinampSetters.setUseMediaKitOnAndroid(DefaultSettings.useMediaKitOnAndroid);
   }
 
   static void resetPlaybackReportingSettings() {

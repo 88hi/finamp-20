@@ -22,11 +22,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get_it/get_it.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
+import 'package:just_audio_platform_interface/just_audio_platform_interface.dart';
 import 'package:logging/logging.dart';
 import 'package:rxdart/rxdart.dart';
 
 import 'android_auto_helper.dart';
 import 'finamp_settings_helper.dart';
+import 'media_kit_android_compat.dart';
 import 'metadata_provider.dart';
 
 enum FadeDirection { fadeIn, fadeOut, none }
@@ -135,6 +137,7 @@ class MusicPlayerBackgroundTask extends BaseAudioHandler with SeekHandler, Queue
   late final List<AndroidAudioEffect> _androidAudioEffects;
   late final List<DarwinAudioEffect> _iosAudioEffects;
   late final AndroidLoudnessEnhancer? _loudnessEnhancerEffect;
+  late final bool _usingMediaKit;
 
   final _audioServiceBackgroundTaskLogger = Logger("MusicPlayerBackgroundTask");
   final _volumeNormalizationLogger = Logger("VolumeNormalization");
@@ -300,18 +303,32 @@ class MusicPlayerBackgroundTask extends BaseAudioHandler with SeekHandler, Queue
   MusicPlayerBackgroundTask() {
     _audioServiceBackgroundTaskLogger.info("Starting audio service");
 
-    if (Platform.isWindows || Platform.isLinux) {
-      _audioServiceBackgroundTaskLogger.info("Initializing media-kit for Windows/Linux");
+    _usingMediaKit =
+        Platform.isWindows ||
+        Platform.isLinux ||
+        (Platform.isAndroid && FinampSettingsHelper.finampSettings.useMediaKitOnAndroid);
+
+    if (_usingMediaKit) {
+      _audioServiceBackgroundTaskLogger.info("Initializing media-kit audio engine");
       JustAudioMediaKit.title = "Finamp";
       JustAudioMediaKit.prefetchPlaylist = true; // cache upcoming tracks, enable gapless playback
       JustAudioMediaKit.bufferSize = FinampSettingsHelper.finampSettings.bufferSizeMegabytes * 1024 * 1024;
-      JustAudioMediaKit.ensureInitialized(linux: true, windows: true, macOS: false, iOS: false, android: false);
+      JustAudioMediaKit.ensureInitialized(
+        linux: Platform.isLinux,
+        windows: Platform.isWindows,
+        macOS: false,
+        iOS: false,
+        android: Platform.isAndroid,
+      );
+      if (Platform.isAndroid && JustAudioPlatform.instance is! MediaKitAndroidCompatPlatform) {
+        JustAudioPlatform.instance = MediaKitAndroidCompatPlatform(JustAudioPlatform.instance);
+      }
     }
 
     _androidAudioEffects = [];
     _iosAudioEffects = [];
 
-    if (Platform.isAndroid && FinampSettingsHelper.finampSettings.useAndroidGainEffect) {
+    if (Platform.isAndroid && !_usingMediaKit && FinampSettingsHelper.finampSettings.useAndroidGainEffect) {
       _loudnessEnhancerEffect = AndroidLoudnessEnhancer();
       _androidAudioEffects.add(_loudnessEnhancerEffect!);
     } else {
@@ -1199,7 +1216,7 @@ class MusicPlayerBackgroundTask extends BaseAudioHandler with SeekHandler, Queue
             10.0,
             (effectiveGainChange + FinampSettingsHelper.finampSettings.volumeNormalizationIOSBaseGain) / 20.0,
           ); // https://sound.stackexchange.com/questions/38722/convert-db-value-to-linear-scale
-          if (Platform.isLinux || Platform.isWindows) {
+          if (_usingMediaKit) {
             // counter mpv's cubic root volume scaling, so that the perceived volume change actually matches what we're aiming for
             linearGainVolumeFactor = pow(linearGainVolumeFactor, 1 / 3).clamp(0.0, 1.0).toDouble();
           }
@@ -1249,6 +1266,13 @@ class MusicPlayerBackgroundTask extends BaseAudioHandler with SeekHandler, Queue
     _audioServiceBackgroundTaskLogger.info("Clearing sleep timer");
     _timer.value?.cancel();
     _timer.value = null;
+  }
+
+  void extendSleepTimer(Duration extra) {
+    final current = _timer.value;
+    if (current == null || extra <= Duration.zero) return;
+    _audioServiceBackgroundTaskLogger.info("Extending sleep timer by ${extra.inSeconds}s");
+    current.extendSeconds(extra.inSeconds);
   }
 
   // Duration get sleepTimerRemaining {

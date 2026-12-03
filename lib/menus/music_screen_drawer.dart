@@ -13,6 +13,7 @@ import 'package:finamp/components/finamp_icon.dart';
 import 'package:finamp/l10n/app_localizations.dart';
 import 'package:finamp/models/finamp_models.dart';
 import 'package:finamp/screens/downloads_screen.dart';
+import 'package:finamp/components/PlayerScreen/sleep_timer_button.dart';
 import 'package:finamp/screens/logs_screen.dart';
 import 'package:finamp/screens/playback_history_screen.dart';
 import 'package:finamp/screens/queue_restore_screen.dart';
@@ -20,6 +21,7 @@ import 'package:finamp/screens/settings_screen.dart';
 import 'package:finamp/services/downloads_service.dart';
 import 'package:finamp/services/finamp_settings_helper.dart';
 import 'package:finamp/services/finamp_user_helper.dart';
+import 'package:finamp/services/music_player_background_task.dart';
 import 'package:finamp/services/server_info_provider.dart';
 import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:flutter/material.dart';
@@ -167,6 +169,63 @@ class MusicScreenDrawer extends ConsumerWidget {
                         title: Text(AppLocalizations.of(context)!.queuesScreen, style: TextStyle(fontSize: 15.0)),
                         onTap: () => Navigator.of(context).pushNamed(QueueRestoreScreen.routeName),
                         dense: true,
+                      ),
+                      ValueListenableBuilder<SleepTimer?>(
+                        valueListenable: GetIt.instance<MusicPlayerBackgroundTask>().timer,
+                        builder: (context, timerValue, _) {
+                          final l10n = AppLocalizations.of(context)!;
+                          if (timerValue == null) {
+                            return ListTile(
+                              leading: const Padding(
+                                padding: EdgeInsets.only(left: 2.0, right: 12.0),
+                                child: Icon(TablerIcons.bell_z, size: 20.0),
+                              ),
+                              title: Text(l10n.sleepTimerTooltip, style: const TextStyle(fontSize: 15.0)),
+                              onTap: () {
+                                Navigator.of(context).pop();
+                                showSleepTimerBottomSheet(context);
+                              },
+                              dense: true,
+                            );
+                          }
+                          return ValueListenableBuilder<int>(
+                            valueListenable: timerValue.remainingNotifier,
+                            builder: (context, _, _) {
+                              final isActive = timerValue.isActive;
+                              final trailingText = !isActive
+                                  ? null
+                                  : (timerValue.isTrackPhase
+                                        ? l10n.sleepTimerTrackCountdown(timerValue.remainingTracks)
+                                        : timerValue.countdownString());
+                              return ListTile(
+                                leading: Padding(
+                                  padding: const EdgeInsets.only(left: 2.0, right: 12.0),
+                                  child: Icon(
+                                    isActive ? TablerIcons.bell_z_filled : TablerIcons.bell_z,
+                                    size: 20.0,
+                                    color: isActive ? Theme.of(context).colorScheme.primary : null,
+                                  ),
+                                ),
+                                title: Text(l10n.sleepTimerTooltip, style: const TextStyle(fontSize: 15.0)),
+                                trailing: trailingText != null
+                                    ? Text(
+                                        trailingText,
+                                        style: TextStyle(
+                                          color: Theme.of(context).colorScheme.primary,
+                                          fontWeight: FontWeight.w600,
+                                          fontFeatures: const [FontFeature.tabularFigures()],
+                                        ),
+                                      )
+                                    : null,
+                                onTap: () {
+                                  Navigator.of(context).pop();
+                                  showSleepTimerBottomSheet(context);
+                                },
+                                dense: true,
+                              );
+                            },
+                          );
+                        },
                       ),
                       if (Platform.isAndroid)
                         Consumer(
