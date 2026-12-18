@@ -6,7 +6,7 @@ on:
       tag:
         description: 'Release tag name'
         required: true
-        default: 'v1.1.0-audio.1'
+        default: 'v1.1.0-audio.2'
 
 permissions:
   contents: write
@@ -92,10 +92,11 @@ jobs:
           gh release delete "$TAG" --yes 2>/dev/null || true
           gh release create "$TAG" "$APK_NAME" "$PLUGIN_ZIP" \
             --target "${{ github.ref_name }}" \
-            --title "Finamp ${TAG} (Android 多格式无损 + 睡眠倒计时版)" \
+            --title "Finamp ${TAG} (Android 多格式无损 + 睡眠倒计时 + 远程唤醒电脑版)" \
             --notes "## 更新内容
+          - 新增 **侧边栏唤醒睡眠电脑（Wake-on-LAN）**：支持保存多台电脑 MAC 地址与可选广播/域名地址、侧边栏一键唤醒、多网卡自动子网广播发送魔术包，并在电脑唤醒后自动检测服务器上线重连
           - 新增 **Android 增强音频解码引擎（FFmpeg/libmpv）**，支持播放 APE、DSD（DSF/DFF）、WavPack（WV）、MPC、TTA、TAK、WMA、AIFF、MKA、ALAC 等更多无损格式（可在 **设置 → 音频服务** 中开关）
-          - 新增 **睡眠前倒计时关音乐** 快捷入口与实时倒计时显示（播放页顶栏、歌词页顶栏、侧边栏），支持一键 `+5 / +10 / +15 分钟` 延时、调整与取消
+          - 新增 **睡眠前倒计时关音乐** 快捷入口与实时倒计时显示（播放页顶栏、歌词页顶栏、侧边栏），支持一键 \`+5 / +10 / +15 分钟\` 延时、调整与取消
           - 优化 **离线与在线状态切换与服务检测**（移除 7 秒启动阻塞等待、并行探测内外网地址、缩短超时时间、减少无效 UI 重刷）
           - 优化 **歌词乱码修复**（支持 UTF-8 误解码、双层 UTF-8、GBK/GB2312、Big5、UTF-16 LE/BE、BOM 与 HTML 实体清洗，并保护已对齐的逐字歌词时间轴）
           - 包含上一版全部功能（投屏、手机照片与视频备份）与永久固定签名密钥，支持直接覆盖安装

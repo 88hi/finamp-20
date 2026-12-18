@@ -6,7 +6,9 @@ import 'package:finamp/components/HomeScreen/finamp_music_screen_header.dart';
 import 'package:finamp/components/MusicScreen/offline_mode_status_label.dart';
 import 'package:finamp/components/global_snackbar.dart';
 import 'package:finamp/screens/media_backup_screen.dart';
+import 'package:finamp/screens/wake_on_lan_screen.dart';
 import 'package:finamp/services/media_backup_service.dart';
+import 'package:finamp/services/wake_on_lan_service.dart';
 import 'package:finamp/components/MusicScreen/offline_mode_switch_list_tile.dart';
 import 'package:finamp/components/MusicScreen/view_list_tile.dart';
 import 'package:finamp/components/finamp_icon.dart';
@@ -298,6 +300,83 @@ class MusicScreenDrawer extends ConsumerWidget {
                             );
                           },
                         ),
+                      Consumer(
+                        builder: (context, ref, _) {
+                          final wolService = ref.watch(wakeOnLanServiceProvider);
+                          final l10n = AppLocalizations.of(context)!;
+                          final primaryDevice = wolService.primaryDevice;
+                          final isBusy = wolService.isBusy;
+                          return ListTile(
+                            leading: Padding(
+                              padding: const EdgeInsets.only(left: 2.0, right: 12.0),
+                              child: Icon(
+                                TablerIcons.power,
+                                size: 20.0,
+                                color: wolService.status == WolWakeStatus.online
+                                    ? Theme.of(context).colorScheme.primary
+                                    : null,
+                              ),
+                            ),
+                            title: Text(l10n.wakeComputerTitle, style: const TextStyle(fontSize: 15.0)),
+                            subtitle: primaryDevice != null
+                                ? Text(
+                                    primaryDevice.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 12.0),
+                                  )
+                                : null,
+                            trailing: isBusy
+                                ? TextButton.icon(
+                                    style: TextButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                    onPressed: wolService.cancelWaiting,
+                                    icon: const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    ),
+                                    label: Text(l10n.wakeComputerCancel, style: const TextStyle(fontSize: 12)),
+                                  )
+                                : FilledButton.tonal(
+                                    style: FilledButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                      minimumSize: const Size(0, 30),
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                    onPressed: () async {
+                                      if (primaryDevice == null) {
+                                        unawaited(Navigator.of(context).pushNamed(WakeOnLanScreen.routeName));
+                                        return;
+                                      }
+                                      final result = await wolService.wakeDevice(primaryDevice);
+                                      if (!context.mounted) return;
+                                      if (!result.success) {
+                                        GlobalSnackbar.message(
+                                          (_) => l10n.wakeComputerFailed(result.errorMessage ?? ""),
+                                        );
+                                      } else if (wolService.status == WolWakeStatus.waitingForOnline) {
+                                        GlobalSnackbar.message(
+                                          (_) => l10n.wakeComputerWaitingOnline(primaryDevice.name),
+                                        );
+                                      } else {
+                                        GlobalSnackbar.message((_) => l10n.wakeComputerSent(primaryDevice.name));
+                                      }
+                                    },
+                                    child: Text(
+                                      primaryDevice != null
+                                          ? l10n.wakeComputerQuickAction
+                                          : l10n.wakeComputerConfigureAction,
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
+                                  ),
+                            onTap: () => Navigator.of(context).pushNamed(WakeOnLanScreen.routeName),
+                            dense: true,
+                          );
+                        },
+                      ),
                     ]),
                   ),
                   // This causes an error when logging out if we show this widget

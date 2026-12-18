@@ -4070,5 +4070,62 @@
         }
     },
     "sleepTimerEdit": "Change",
-    "sleepTimerCancel": "Cancel Timer"
+    "sleepTimerCancel": "Cancel Timer",
+    "wakeComputerTitle": "Wake Sleeping Computer",
+    "wakeComputerQuickAction": "Wake",
+    "wakeComputerConfigureAction": "Setup",
+    "wakeComputerAdd": "Add Computer",
+    "wakeComputerEdit": "Edit Computer",
+    "wakeComputerDelete": "Delete",
+    "wakeComputerSetDefault": "Set as Quick Wake",
+    "wakeComputerDefaultBadge": "Default",
+    "wakeComputerEmptyTitle": "No computers configured yet",
+    "wakeComputerEmptySubtitle": "Add your computer's MAC address once, then wake it from sleep with one tap from the sidebar.",
+    "wakeComputerNameLabel": "Computer Name",
+    "wakeComputerNameHint": "e.g. Home PC / Jellyfin Server",
+    "wakeComputerMacLabel": "MAC Address",
+    "wakeComputerMacHint": "AA:BB:CC:DD:EE:FF",
+    "wakeComputerMacInvalid": "Enter a valid 12-character MAC address (e.g. AA:BB:CC:DD:EE:FF)",
+    "wakeComputerBroadcastLabel": "Broadcast / Target IP or Host (Optional)",
+    "wakeComputerBroadcastHint": "Leave empty for automatic LAN broadcast",
+    "wakeComputerPortLabel": "UDP Port",
+    "wakeComputerPortInvalid": "Port must be between 1 and 65535",
+    "wakeComputerAutoReconnectLabel": "Auto-check & reconnect server after waking",
+    "wakeComputerSending": "Sending wake signal...",
+    "wakeComputerWaitingOnline": "Wake signal sent to {name}. Waiting for server to come online...",
+    "@wakeComputerWaitingOnline": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "wakeComputerSent": "Wake signal sent to {name}",
+    "@wakeComputerSent": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "wakeComputerOnline": "{name} is awake and online!",
+    "@wakeComputerOnline": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "wakeComputerFailed": "Failed to send wake signal: {error}",
+    "@wakeComputerFailed": {
+        "placeholders": {
+            "error": {
+                "type": "String"
+            }
+        }
+    },
+    "wakeComputerSetupTipsTitle": "Wake-on-LAN Setup Tips",
+    "wakeComputerSetupTipsBody": "1. Phone and computer must be on the same LAN Wi-Fi (or use router port forwarding + DDNS for remote wake).\n2. Enable Wake-on-LAN / PCI-E Power On in your computer's BIOS.\n3. In Windows Device Manager → Network Adapter → Power Management, enable 'Allow this device to wake the computer' and 'Only allow a magic packet'.\n4. Run 'ipconfig /all' on Windows and copy the Physical Address (MAC).",
+    "wakeComputerSave": "Save",
+    "wakeComputerCancel": "Cancel"
 }
